@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Berbakti: Kisah Uwais Al Qarni</title>
+    <!-- Memuat Tailwind CSS untuk desain responsif dan mobile-friendly -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Mengatur viewport agar fokus pada mode portrait/mobile */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Mulai dari atas agar terlihat bagus di ponsel */
+            min-height: 100vh;
+            background-color: #f7fdee; /* Warna latar belakang lembut */
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Batasan untuk tampilan HP portrait */
+        #app-container {
+            width: 100%;
+            max-width: 420px; /* Ukuran maksimal seperti layar ponsel */
+            min-height: 100vh;
+            background-color: #ffffff;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Styling spesifik untuk elemen interaktif */
+        .btn-primary {
+            background-color: #4CAF50; /* Hijau Madrasah */
+            color: white;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .btn-primary:hover {
+            background-color: #45a049;
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+        .input-field {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            background-color: #f9f9f9;
+        }
+
+        /* Animasi loading sederhana */
+        .loader {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #4CAF50;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: none; /* Sembunyikan secara default */
+            margin: 10px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4">
+
+<div id="app-container" class="p-6">
+    <!-- Konten Aplikasi Akan Dimuat di Sini (Login, Dashboard Anak, atau Dashboard Ortu) -->
+</div>
+
+<script>
+    // Konfigurasi Quiz
+    const quizQuestions = [
+        {
+            q: "Apa nama perbuatan baik yang dilakukan anak kepada orang tuanya?",
+            options: ["Ihsanul Walidain", "Birrul Walidain", "Khidmah", "Taqwa"],
+            answer: "Birrul Walidain"
+        },
+        {
+            q: "Dimana Uwais Al Qarni tinggal bersama ibunya?",
+            options: ["Madinah", "Makkah", "Yaman", "Thaif"],
+            answer: "Yaman"
+        },
+        {
+            q: "Permintaan apakah yang paling ingin diwujudkan Uwais Al Qarni untuk ibunya?",
+            options: ["Membawa ke Makkah untuk Haji", "Mendapatkan harta yang banyak", "Menemui Nabi Muhammad SAW", "Berperang di medan jihad"],
+            answer: "Membawa ke Makkah untuk Haji"
+        }
+    ];
+
+    let currentQuizIndex = 0;
+    let quizScore = 0;
+
+    // --- Manajemen Data (Local Storage) ---
+
+    // Mengambil status login dari Local Storage
+    const loggedInUser = JSON.parse(localStorage.getItem('loggedInUser'));
+    
+    // Inisialisasi Log Aktivitas
+    function getActivities() {
+        return JSON.parse(localStorage.getItem('activities')) || [];
+    }
+
+    // Fungsi untuk mencatat aktivitas
+    function logActivity(type, detail) {
+        const activities = getActivities();
+        const user = JSON.parse(localStorage.getItem('loggedInUser'));
+        
+        if (!user) {
+            console.error("Tidak ada pengguna yang login untuk mencatat aktivitas.");
+            return;
+        }
+
+        const newLog = {
+            timestamp: new Date().toLocaleString('id-ID'),
+            userEmail: user.childEmail || user.parentEmail,
+            userName: user.childName || user.parentName,
+            role: user.role,
+            type: type,
+            detail: detail
+        };
+        activities.push(newLog);
+        localStorage.setItem('activities', JSON.stringify(activities));
+        console.log(`Aktivitas dicatat: ${type} - ${detail}`);
+    }
+
+    // --- Fungsi Navigasi & Tampilan ---
+
+    function renderView(htmlContent) {
+        document.getElementById('app-container').innerHTML = htmlContent;
+    }
+
+    // Tampilan Halaman Login/Registrasi Awal
+    function showLoginView(message = '') {
+        const html = `
+            <div class="h-full flex flex-col justify-center items-center py-10">
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-extrabold text-[#1e88e5]">Berbakti: Kisah Uwais</h1>
+                    <p class="text-lg text-gray-600 mt-2">Masuk untuk belajar tentang Birrul Walidain</p>
+                    <p class="text-sm text-red-500 mt-2">${message}</p>
+                </div>
+                
+                <form id="loginForm" class="w-full space-y-4">
+                    <div class="text-xs font-semibold text-gray-500 uppercase mb-2">Data Anak</div>
+                    <input type="text" id="childName" placeholder="Nama Lengkap Anak" class="input-field" required>
+                    <input type="email" id="childEmail" placeholder="Email Anak (misal: anak@mail.com)" class="input-field" required>
+
+                    <div class="text-xs font-semibold text-gray-500 uppercase pt-4 mb-2">Data Orang Tua</div>
+                    <input type="text" id="parentName" placeholder="Nama Lengkap Orang Tua" class="input-field" required>
+                    <input type="email" id="parentEmail" placeholder="Email Orang Tua (misal: ortu@mail.com)" class="input-field" required>
+                    
+                    <button type="submit" class="btn-primary w-full mt-6">MASUK / DAFTAR</button>
+                </form>
+                <div class="mt-4 text-center text-gray-500 text-sm">
+                    <p>Akun dibuat otomatis jika belum terdaftar.</p>
+                    <p>Akses Anda ditentukan oleh email yang dimasukkan.</p>
+                </div>
+            </div>
+        `;
+        renderView(html);
+
+        document.getElementById('loginForm').addEventListener('submit', handleLogin);
+    }
+
+    // Menangani Proses Login/Registrasi
+    function handleLogin(event) {
+        event.preventDefault();
+
+        const childName = document.getElementById('childName').value;
+        const childEmail = document.getElementById('childEmail').value.toLowerCase();
+        const parentName = document.getElementById('parentName').value;
+        const parentEmail = document.getElementById('parentEmail').value.toLowerCase();
+
+        // Validasi Email Sederhana
+        if (!childEmail.includes('@') || !parentEmail.includes('@')) {
+            showLoginView('Mohon masukkan format Email yang valid.');
+            return;
+        }
+
+        // Simpan data di Local Storage
+        const userData = {
+            childName,
+            childEmail,
+            parentName,
+            parentEmail,
+        };
+        localStorage.setItem('userData', JSON.stringify(userData));
+        
+        // Pilihan Peran Login
+        showRoleSelection(userData);
+    }
+
+    // Tampilan Pemilihan Peran
+    function showRoleSelection(userData) {
+        const html = `
+            <div class="h-full flex flex-col justify-center items-center text-center py-10">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">Selamat Datang, ${userData.childName} / ${userData.parentName}!</h2>
+                <p class="text-gray-600 mb-8">Anda ingin masuk sebagai siapa?</p>
+
+                <div class="w-full space-y-4">
+                    <button onclick="loginAs('anak')" class="btn-primary w-full flex items-center justify-center p-4">
+                        <span class="mr-2">🧑‍🎓</span> MASUK SEBAGAI ANAK (${userData.childName})
+                    </button>
+                    <button onclick="loginAs('ortu')" class="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-xl font-semibold w-full flex items-center justify-center transition duration-300">
+                        <span class="mr-2">👨‍👩‍👧‍👦</span> MASUK SEBAGAI ORANG TUA (${userData.parentName})
+                    </button>
+                    <button onclick="logout()" class="text-gray-500 hover:text-red-500 mt-8 text-sm w-full">
+                        Ganti Identitas
+                    </button>
+                </div>
+            </div>
+        `;
+        renderView(html);
+    }
+    
+    // Menetapkan Sesi Login
+    function loginAs(role) {
+        const userData = JSON.parse(localStorage.getItem('userData'));
+        const sessionData = { 
+            ...userData, 
+            role: role,
+            email: role === 'anak' ? userData.childEmail : userData.parentEmail,
+            name: role === 'anak' ? userData.childName : userData.parentName
+        };
+        localStorage.setItem('loggedInUser', JSON.stringify(sessionData));
+        
+        // Arahkan ke Dashboard
+        if (role === 'anak') {
+            showChildDashboard();
+        } else {
+            showParentDashboard();
+        }
+    }
+
+    // --- Dashboard Anak ---
+    function showChildDashboard() {
+        const user = JSON.parse(localStorage.getItem('loggedInUser'));
+        if (!user || user.role !== 'anak') return showLoginView();
+
+        const html = `
+            <div class="flex flex-col min-h-screen">
+                <div class="p-4 bg-[#66bb6a] text-white rounded-b-xl shadow-lg">
+                    <h2 class="text-xl font-bold">Dashboard Anak</h2>
+                    <p class="text-sm mt-1">Halo, ${user.childName}! Mari belajar Birrul Walidain.</p>
+                </div>
+
+                <div id="content" class="p-4 flex-grow space-y-4">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">Pilih Materi Belajar:</h3>
+                    
+                    <button onclick="showAnimationView()" class="w-full p-4 bg-yellow-100 hover:bg-yellow-200 rounded-xl shadow-md text-left transition duration-300">
+                        <span class="text-2xl mr-3">🎬</span>
+                        <span class="font-bold text-gray-800">1. Animasi Kisah Uwais</span>
+                        <p class="text-sm text-gray-600">Tonton cerita inspiratif Uwais Al Qarni.</p>
+                    </button>
+
+                    <button onclick="showReadingView()" class="w-full p-4 bg-blue-100 hover:bg-blue-200 rounded-xl shadow-md text-left transition duration-300">
+                        <span class="text-2xl mr-3">📖</span>
+                        <span class="font-bold text-gray-800">2. Materi Baca Birrul Walidain</span>
+                        <p class="text-sm text-gray-600">Baca ringkasan dan hadits tentang berbakti.</p>
+                    </button>
+
+                    <button onclick="startQuiz()" class="w-full p-4 bg-pink-100 hover:bg-pink-200 rounded-xl shadow-md text-left transition duration-300">
+                        <span class="text-2xl mr-3">🎮</span>
+                        <span class="font-bold text-gray-800">3. Kuis Seru Uwais Al Qarni</span>
+                        <p class="text-sm text-gray-600">Uji pengetahuanmu dan kumpulkan skor!</p>
+                    </button>
+                    
+                    <div id="quiz-message" class="text-center mt-4 font-semibold text-red-500"></div>
+                </div>
+
+                <button onclick="logout()" class="text-sm text-center text-red-500 hover:text-red-700 py-3 mt-4 border-t">
+                    Keluar / Ganti Peran
+                </button>
+            </div>
+        `;
+        renderView(html);
+    }
+
+    // Tampilan Animasi (Placeholder)
+    function showAnimationView() {
+        logActivity('ANIMASI_DIBUKA', 'Kisah Uwais Al Qarni');
+        const html = `
+            <div class="p-4">
+                <h3 class="text-2xl font-bold text-[#1e88e5] mb-4">🎬 Kisah Uwais Al Qarni</h3>
+                <div class="relative w-full h-40 bg-gray-300 rounded-xl flex items-center justify-center mb-4 overflow-hidden">
+                    <span class="text-white text-xl font-semibold">PLACEHOLDER ANIMASI VIDEO</span>
+                    <!-- Di sini Anda bisa menempatkan tag <video> atau iframe dari Wickeditor/Youtube -->
+                    <img src="https://placehold.co/400x160/66bb6a/white?text=Video+Animasi" alt="Video Placeholder" class="absolute inset-0 w-full h-full object-cover">
+                </div>
+                <p class="text-gray-700 mb-6">
+                    Uwais Al Qarni adalah pemuda dari Yaman yang sangat berbakti kepada ibunya. Karena baktinya yang luar biasa, namanya dikenal di langit meskipun ia tidak terkenal di bumi. Kisah ini mengajarkan kita pentingnya Birrul Walidain (berbakti kepada orang tua).
+                </p>
+                <div class="p-3 bg-green-100 border-l-4 border-green-500 text-green-700 rounded-r-lg">
+                    <p class="font-semibold">Pesan Moral:</p>
+                    <p class="text-sm">Ridho Allah terletak pada Ridho Orang Tua. Berbaktilah selagi mereka ada.</p>
+                </div>
+                <button onclick="showChildDashboard()" class="btn-primary w-full mt-8">Kembali ke Dashboard</button>
+            </div>
+        `;
+        renderView(html);
+        logActivity('ANIMASI_SELESAI', 'Durasi: 2 menit (Simulasi)');
+    }
+
+    // Tampilan Materi Baca
+    function showReadingView() {
+        logActivity('MATERI_DIBUKA', 'Ringkasan Birrul Walidain');
+        const html = `
+            <div class="p-4">
+                <h3 class="text-2xl font-bold text-[#1e88e5] mb-4">📖 Materi Baca: Birrul Walidain</h3>
+                <p class="text-gray-700 mb-4 font-semibold">
+                    Birrul Walidain artinya berbuat baik dan berbakti kepada kedua orang tua. Ini adalah salah satu perintah Allah yang paling utama setelah perintah untuk menyembah-Nya.
+                </p>
+
+                <h4 class="text-xl font-semibold text-gray-800 mt-6 mb-3">Hadits Tentang Berbakti:</h4>
+                <div class="bg-yellow-50 p-4 border-l-4 border-yellow-500 rounded-r-lg shadow-sm">
+                    <p class="italic text-gray-700">"Ridha Allah tergantung pada ridha orang tua, dan murka Allah tergantung pada murka orang tua."</p>
+                    <p class="text-sm text-right font-medium mt-2">- (HR. Tirmidzi)</p>
+                </div>
+
+                <h4 class="text-xl font-semibold text-gray-800 mt-6 mb-3">Cara Berbakti:</h4>
+                <ul class="list-disc list-inside space-y-2 text-gray-700">
+                    <li>Mendengarkan dan menaati perintah mereka (selama tidak melanggar syariat).</li>
+                    <li>Berbicara dengan sopan dan lembut (tidak berkata 'ah').</li>
+                    <li>Membantu pekerjaan rumah tanpa diminta.</li>
+                    <li>Mendoakan mereka setiap hari.</li>
+                </ul>
+
+                <button onclick="showChildDashboard()" class="btn-primary w-full mt-8">Kembali ke Dashboard</button>
+            </div>
+        `;
+        renderView(html);
+    }
+
+    // --- Quiz Logic ---
+
+    function startQuiz() {
+        currentQuizIndex = 0;
+        quizScore = 0;
+        showQuizQuestion();
+    }
+
+    function showQuizQuestion() {
+        if (currentQuizIndex >= quizQuestions.length) {
+            return showQuizResult();
+        }
+
+        const qData = quizQuestions[currentQuizIndex];
+        const html = `
+            <div class="p-4">
+                <h3 class="text-2xl font-bold text-[#e53935] mb-4">🎮 Kuis Birrul Walidain</h3>
+                <div class="mb-6 text-lg font-semibold text-gray-700">
+                    Soal ${currentQuizIndex + 1} dari ${quizQuestions.length}
+                </div>
+                
+                <div class="p-4 bg-red-50 border-2 border-red-300 rounded-xl shadow-md mb-6">
+                    <p class="text-lg font-bold text-red-700">${qData.q}</p>
+                </div>
+
+                <div id="options-container" class="space-y-3">
+                    ${qData.options.map(option => `
+                        <button onclick="checkAnswer('${option}')" class="w-full p-3 bg-white border border-red-200 hover:bg-red-100 rounded-lg text-left font-medium transition duration-200">
+                            ${option}
+                        </button>
+                    `).join('')}
+                </div>
+                <div id="feedback" class="mt-4 text-center font-bold text-lg"></div>
+            </div>
+        `;
+        renderView(html);
+    }
+
+    function checkAnswer(selectedOption) {
+        const qData = quizQuestions[currentQuizIndex];
+        const feedbackEl = document.getElementById('feedback');
+        const optionsContainer = document.getElementById('options-container');
+
+        // Nonaktifkan semua tombol
+        Array.from(optionsContainer.children).forEach(btn => {
+            btn.disabled = true;
+            if (btn.textContent.trim() === selectedOption) {
+                btn.classList.add(selectedOption === qData.answer ? 'bg-green-500' : 'bg-red-500');
+                btn.classList.remove('bg-white');
+            } else if (btn.textContent.trim() === qData.answer) {
+                btn.classList.add('bg-green-200');
+            }
+        });
+
+
+        if (selectedOption === qData.answer) {
+            quizScore++;
+            feedbackEl.className = 'mt-4 text-center font-bold text-lg text-green-600';
+            feedbackEl.textContent = 'HEBAT! Jawabanmu Benar!';
+        } else {
+            feedbackEl.className = 'mt-4 text-center font-bold text-lg text-red-600';
+            feedbackEl.textContent = `SALAH. Jawaban benar adalah: ${qData.answer}`;
+        }
+
+        setTimeout(() => {
+            currentQuizIndex++;
+            showQuizQuestion();
+        }, 1500); // Lanjut ke soal berikutnya setelah 1.5 detik
+    }
+
+    function showQuizResult() {
+        const total = quizQuestions.length;
+        const percentage = (quizScore / total) * 100;
+
+        // Catat skor kuis ke log aktivitas
+        logActivity('KUIS_SELESAI', `Skor: ${quizScore}/${total} (${percentage.toFixed(0)}%)`);
+
+        const html = `
+            <div class="p-4 text-center">
+                <h3 class="text-3xl font-extrabold text-[#66bb6a] mb-4">🎉 Kuis Selesai! 🎉</h3>
+                <p class="text-xl text-gray-700 mb-6">Skor Akhir Kamu:</p>
+                
+                <div class="text-5xl font-extrabold mb-8 ${percentage >= 70 ? 'text-green-600' : 'text-orange-600'}">
+                    ${quizScore} / ${total}
+                </div>
+
+                <p class="text-lg text-gray-600 mb-6">Terus semangat belajar Birrul Walidain ya!</p>
+
+                <button onclick="showChildDashboard()" class="btn-primary w-full">Kembali ke Dashboard</button>
+            </div>
+        `;
+        renderView(html);
+    }
+
+    // --- Dashboard Orang Tua ---
+    function showParentDashboard() {
+        const user = JSON.parse(localStorage.getItem('loggedInUser'));
+        const userData = JSON.parse(localStorage.getItem('userData'));
+        if (!user || user.role !== 'ortu') return showLoginView();
+
+        const activities = getActivities().filter(act => act.userEmail === userData.childEmail);
+        
+        const activityListHtml = activities.length > 0 ? activities.reverse().map(act => `
+            <li class="p-3 mb-2 border rounded-lg ${act.type === 'KUIS_SELESAI' ? 'bg-purple-50' : 'bg-gray-50'}">
+                <p class="text-xs text-gray-500">${act.timestamp}</p>
+                <p class="font-semibold text-gray-800">${act.type === 'KUIS_SELESAI' ? 'KUIS SELESAI' : act.type}</p>
+                <p class="text-sm text-gray-600">${act.detail}</p>
+            </li>
+        `).join('') : '<p class="text-center text-gray-500 mt-4">Belum ada aktivitas yang dicatat.</p>';
+
+        const html = `
+            <div class="flex flex-col min-h-screen">
+                <div class="p-4 bg-blue-600 text-white rounded-b-xl shadow-lg">
+                    <h2 class="text-xl font-bold">Dashboard Orang Tua</h2>
+                    <p class="text-sm mt-1">Pemantauan Aktivitas Anak: <strong>${userData.childName}</strong></p>
+                    <p class="text-xs opacity-80">Email Anak: ${userData.childEmail}</p>
+                </div>
+
+                <div id="content" class="p-4 flex-grow">
+                    <h3 class="text-lg font-bold text-gray-700 mb-4">Log Aktivitas Terbaru:</h3>
+                    <ul class="space-y-3">
+                        ${activityListHtml}
+                    </ul>
+                </div>
+                
+                <button onclick="logout()" class="text-sm text-center text-red-500 hover:text-red-700 py-3 mt-4 border-t">
+                    Keluar / Ganti Peran
+                </button>
+            </div>
+        `;
+        renderView(html);
+    }
+
+
+    // --- Logika Utama Aplikasi ---
+
+    function logout() {
+        localStorage.removeItem('loggedInUser');
+        showLoginView();
+    }
+
+    // Cek Status Saat Aplikasi Dimuat
+    function checkLoginStatus() {
+        const loggedInUser = JSON.parse(localStorage.getItem('loggedInUser'));
+        const userData = JSON.parse(localStorage.getItem('userData'));
+
+        if (!userData) {
+            // Belum pernah registrasi
+            showLoginView();
+        } else if (!loggedInUser) {
+            // Sudah registrasi tapi belum memilih peran
+            showRoleSelection(userData);
+        } else if (loggedInUser.role === 'anak') {
+            showChildDashboard();
+        } else if (loggedInUser.role === 'ortu') {
+            showParentDashboard();
+        } else {
+            showLoginView();
+        }
+    }
+
+    // Jalankan pengecekan status saat halaman selesai dimuat
+    document.addEventListener('DOMContentLoaded', checkLoginStatus);
+
+</script>
+
+</body>
+</html>
